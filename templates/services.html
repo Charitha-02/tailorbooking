@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Services &amp; Approved Tailors — TailorBooking{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="eyebrow">Atelier Directory</span>
+      <h1>Services &amp; Master Tailors</h1>
+      <p>Browse transparent stitching and alteration pricing, filter approved tailors by city or specialty, and jump directly into appointment booking.</p>
+    </div>
+    <a href="{{ url_for('book_page') }}" class="btn btn-primary">Book Appointment</a>
+  </div>
+</section>
+
+<section class="section" style="padding-top:42px; padding-bottom:48px;">
+  <div class="container">
+    <div class="filter-bar">
+      <div class="chip-group" id="service-chips">
+        <button type="button" class="chip active" data-category="all">All Services</button>
+        {% for cat in service_categories %}
+          <button type="button" class="chip" data-category="{{ cat }}">{{ cat }}</button>
+        {% endfor %}
+      </div>
+      <input id="service-search" type="search" class="form-control" style="max-width:260px;" placeholder="Search services…" />
+    </div>
+
+    <div id="services-grid" class="grid-3">
+      <div class="card text-muted">Loading catalog…</div>
+    </div>
+  </div>
+</section>
+
+<section id="tailors" class="section section-soft" style="padding-top:52px; padding-bottom:68px;">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">Verified Studios</span>
+        <h2 class="section-title">Approved Tailors</h2>
+        <p class="section-desc">Only administrator-verified studios appear here for customer bookings.</p>
+      </div>
+      <div class="flex-gap">
+        <select id="tailor-city-filter" class="form-control" style="width:auto;">
+          <option value="all">All Cities</option>
+        </select>
+        <select id="tailor-spec-filter" class="form-control" style="width:auto;">
+          <option value="all">All Specialties</option>
+          {% for cat in service_categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div id="tailors-grid" class="grid-3">
+      <div class="card text-muted">Loading tailors…</div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let allServices = [];
+let allTailors = [];
+let selectedCategory = 'all';
+
+function renderServices() {
+  const q = document.getElementById('service-search').value.trim().toLowerCase();
+  const filtered = allServices.filter(s => {
+    const matchCat = selectedCategory === 'all' || s.category === selectedCategory;
+    const matchQ = !q || `${s.name} ${s.description} ${s.category}`.toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+
+  const grid = document.getElementById('services-grid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><h4>No matching services</h4><p>Try a different category or search keyword.</p></div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(srv => `
+    <div class="card card-interactive">
+      <div class="service-card-top">
+        <div>
+          <span class="badge badge-brass" style="margin-bottom:8px;">${TB.esc(srv.category)}</span>
+          <h3 style="font-size:1.5rem;">${TB.esc(srv.name)}</h3>
+        </div>
+        <span class="service-price">${TB.money(srv.base_price)}</span>
+      </div>
+      <p class="small text-muted">${TB.esc(srv.description)}</p>
+      <div class="service-meta">
+        <span>Turnaround: <strong>${TB.esc(srv.estimated_days)} days</strong>${srv.includes_pickup ? ' · Pickup incl.' : ''}</span>
+        <a href="/book?service_id=${encodeURIComponent(srv.service_id)}" class="btn btn-primary btn-sm">Book</a>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTailors() {
+  const city = document.getElementById('tailor-city-filter').value;
+  const spec = document.getElementById('tailor-spec-filter').value;
+  const filtered = allTailors.filter(t => {
+    const matchCity = city === 'all' || t.city === city;
+    const matchSpec = spec === 'all' || (t.specialties || []).includes(spec);
+    return matchCity && matchSpec;
+  });
+
+  const grid = document.getElementById('tailors-grid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><h4>No tailors found</h4><p>Broaden your city or specialty filter.</p></div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(t => `
+    <div class="card card-interactive">
+      <div class="tailor-head">
+        <div class="avatar">${TB.esc(TB.initials(t.full_name))}</div>
+        <div>
+          <h3 style="font-size:1.45rem;">${TB.esc(t.studio_name)}</h3>
+          <div class="small text-muted">${TB.esc(t.full_name)} · ${TB.esc(t.city)}</div>
+        </div>
+      </div>
+      <p class="small text-muted">${TB.esc(t.bio)}</p>
+      <div class="tag-row">
+        ${(t.specialties || []).map(sp => `<span class="badge badge-neutral">${TB.esc(sp)}</span>`).join('')}
+        ${t.home_visit_available ? `<span class="badge badge-sage">Home Visit</span>` : ''}
+      </div>
+      <div class="small text-subtle mt-1">
+        ${TB.esc(t.experience_years)} yrs experience · ${TB.esc(t.availability)} · ${TB.esc(t.completed_orders || 0)} orders completed
+      </div>
+      <div class="service-meta">
+        <span><span class="stars">${TB.stars(t.rating_avg)}</span> <strong>${Number(t.rating_avg || 0).toFixed(1)}</strong> (${t.review_count || 0})</span>
+        <a href="/book?tailor_id=${encodeURIComponent(t.tailor_id)}" class="btn btn-primary btn-sm">Select Tailor</a>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const [srvData, tlrData] = await Promise.all([
+      TB.api('/api/services'),
+      TB.api('/api/tailors'),
+    ]);
+    allServices = srvData.services || [];
+    allTailors = tlrData.tailors || [];
+
+    const cities = [...new Set(allTailors.map(t => t.city).filter(Boolean))].sort();
+    const citySelect = document.getElementById('tailor-city-filter');
+    cities.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      citySelect.appendChild(opt);
+    });
+
+    renderServices();
+    renderTailors();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+
+  document.querySelectorAll('#service-chips .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#service-chips .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedCategory = chip.dataset.category;
+      renderServices();
+    });
+  });
+
+  document.getElementById('service-search').addEventListener('input', renderServices);
+  document.getElementById('tailor-city-filter').addEventListener('change', renderTailors);
+  document.getElementById('tailor-spec-filter').addEventListener('change', renderTailors);
+});
+</script>
+{% endblock %}

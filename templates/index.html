@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}TailorBooking — Bespoke Tailoring Appointments, Measurements &amp; Delivery{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <span class="eyebrow">Cloud-Powered Bespoke Tailoring</span>
+      <h1>Precision stitching, <em>scheduled</em> around your calendar.</h1>
+      <p class="hero-lead">
+        Store your measurements once, book master tailors for custom stitching or alterations, track every stitch from cutting to quality check, and enjoy doorstep pickup &amp; delivery — powered by Flask and AWS.
+      </p>
+      <div class="hero-ctas">
+        <a href="{{ url_for('book_page') }}" class="btn btn-primary btn-lg">Book an Appointment</a>
+        <a href="{{ url_for('services_page') }}" class="btn btn-outline btn-lg">Explore Services &amp; Tailors</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <strong id="stat-tailors">—</strong>
+          <span>Verified Master Tailors</span>
+        </div>
+        <div class="hero-stat">
+          <strong id="stat-orders">—</strong>
+          <span>Tailoring Orders Tracked</span>
+        </div>
+        <div class="hero-stat">
+          <strong id="stat-rating">—</strong>
+          <span>Average Client Rating</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-visual">
+      <div class="hero-frame">
+        <img src="{{ url_for('static', filename='images/hero-atelier.jpg') }}" alt="TailorBooking sunlit bespoke tailoring atelier cutting table" />
+      </div>
+      <div class="hero-float-card">
+        <span class="float-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+        </span>
+        <div>
+          <strong>Automated SNS Alerts</strong>
+          <span>Instant booking, stitch progress &amp; delivery confirmations.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">Our Craft</span>
+        <h2 class="section-title">Tailoring &amp; Alteration Services</h2>
+        <p class="section-desc">Transparent pricing, reusable measurement profiles, and doorstep pickup across every category.</p>
+      </div>
+      <a href="{{ url_for('services_page') }}" class="btn btn-outline">View All Services &rarr;</a>
+    </div>
+    <div id="home-services" class="grid-3">
+      <div class="card text-muted">Loading tailoring services…</div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-soft">
+  <div class="container split-grid">
+    <div class="split-image">
+      <img src="{{ url_for('static', filename='images/service-stitching.jpg') }}" alt="Custom garment measurement and linen shirt stitching" />
+    </div>
+    <div>
+      <span class="eyebrow">Effortless Workflow</span>
+      <h2 class="section-title">From Measurements to Your Doorstep</h2>
+      <p class="section-desc">Every garment moves through a transparent 8-stage tailoring pipeline visible to customers, tailors, and administrators alike.</p>
+      <div class="step-list">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <div>
+            <h4>Save Your Measurements</h4>
+            <p>Maintain reusable profiles for shirts, suits, trousers, and ethnic wear in inches or cm.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <div>
+            <h4>Book &amp; Schedule Pickup</h4>
+            <p>Pick a verified tailor, select in-studio or home visit, and lock convenient pickup &amp; delivery slots.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <div>
+            <h4>Track Every Milestone</h4>
+            <p>Follow live status updates from Measured &amp; Cut through Stitching, Fitting, and Quality Check.</p>
+          </div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">4</span>
+          <div>
+            <h4>Doorstep Delivery &amp; Feedback</h4>
+            <p>Receive pressed garments on time, rate your tailor, or raise an escalation if anything needs adjustment.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">Verified Artisans</span>
+        <h2 class="section-title">Featured Master Tailors</h2>
+        <p class="section-desc">Every tailor studio is reviewed and approved by TailorBooking administrators before accepting bookings.</p>
+      </div>
+      <a href="{{ url_for('services_page') }}#tailors" class="btn btn-outline">Browse All Tailors &rarr;</a>
+    </div>
+    <div id="home-tailors" class="grid-3">
+      <div class="card text-muted">Loading approved tailors…</div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-soft">
+  <div class="container split-grid">
+    <div>
+      <span class="eyebrow">Doorstep Concierge</span>
+      <h2 class="section-title">Packed, Pressed &amp; Delivered on Schedule</h2>
+      <p class="section-desc">
+        Whether you are altering a favourite wool blazer before a flight or commissioning a bridal blouse, TailorBooking coordinates pickup windows, fitting adjustments, and garment delivery with automated notifications at each step.
+      </p>
+      <div class="flex-gap mt-3">
+        <a href="{{ url_for('register_page') }}" class="btn btn-primary">Create Customer Account</a>
+        <a href="{{ url_for('register_page') }}?role=tailor" class="btn btn-outline">Register as a Tailor</a>
+      </div>
+    </div>
+    <div class="split-image">
+      <img src="{{ url_for('static', filename='images/service-delivery.jpg') }}" alt="Tailored garments in breathable cotton garment bags ready for delivery" />
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <span class="eyebrow">Client Stories</span>
+        <h2 class="section-title">Trusted by Discerning Wardrobes</h2>
+      </div>
+    </div>
+    <div id="home-testimonials" class="grid-3">
+      <div class="card text-muted">Loading recent feedback…</div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-soft" style="padding: 60px 0;">
+  <div class="container">
+    <div class="section-header" style="margin-bottom:28px;">
+      <div>
+        <span class="eyebrow">AWS Cloud Architecture</span>
+        <h2 class="section-title">Engineered for Reliability &amp; Least-Privilege Security</h2>
+      </div>
+    </div>
+    <div class="aws-grid">
+      <div class="aws-card">
+        <div class="aws-label">Compute &amp; Hosting</div>
+        <h3>Amazon EC2</h3>
+        <p>Hosts the Flask &amp; Gunicorn web platform behind clean REST APIs ready for scalable cloud deployment.</p>
+      </div>
+      <div class="aws-card">
+        <div class="aws-label">NoSQL Database</div>
+        <h3>Amazon DynamoDB</h3>
+        <p>Stores users, tailor profiles, services, composite-key measurements, orders, feedback, and escalations.</p>
+      </div>
+      <div class="aws-card">
+        <div class="aws-label">Access Management</div>
+        <h3>AWS IAM Roles</h3>
+        <p>Authenticates Boto3 strictly through EC2 instance profiles with least-privilege permissions—zero hardcoded keys.</p>
+      </div>
+      <div class="aws-card">
+        <div class="aws-label">Event Messaging</div>
+        <h3>Amazon SNS</h3>
+        <p>Publishes automated booking confirmations, tailor status updates, pickup reminders, and escalation alerts.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    const data = await TB.api('/api/overview');
+    const s = data.stats || {};
+    document.getElementById('stat-tailors').textContent = s.approved_tailors ?? 0;
+    document.getElementById('stat-orders').textContent = s.total_orders ?? 0;
+    document.getElementById('stat-rating').textContent = `${Number(s.avg_rating || 4.9).toFixed(1)}★`;
+
+    const srvWrap = document.getElementById('home-services');
+    srvWrap.innerHTML = (data.featured_services || []).map(srv => `
+      <div class="card card-interactive">
+        <div class="service-card-top">
+          <div>
+            <span class="badge badge-brass mb-2" style="margin-bottom:8px;">${TB.esc(srv.category)}</span>
+            <h3 style="font-size:1.5rem;">${TB.esc(srv.name)}</h3>
+          </div>
+          <span class="service-price">${TB.money(srv.base_price)}</span>
+        </div>
+        <p class="small text-muted">${TB.esc(srv.description)}</p>
+        <div class="service-meta">
+          <span>Est. ${TB.esc(srv.estimated_days)} days</span>
+          <a href="/book?service_id=${encodeURIComponent(srv.service_id)}" class="btn btn-outline btn-sm">Book Service</a>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state">No services available yet.</div>';
+
+    const tlrWrap = document.getElementById('home-tailors');
+    tlrWrap.innerHTML = (data.featured_tailors || []).map(t => `
+      <div class="card card-interactive">
+        <div class="tailor-head">
+          <div class="avatar">${TB.esc(TB.initials(t.full_name))}</div>
+          <div>
+            <h3 style="font-size:1.45rem;">${TB.esc(t.studio_name)}</h3>
+            <span class="small text-muted">${TB.esc(t.full_name)} · ${TB.esc(t.city)}</span>
+          </div>
+        </div>
+        <p class="small text-muted">${TB.esc(t.bio)}</p>
+        <div class="tag-row">
+          ${(t.specialties || []).slice(0, 3).map(sp => `<span class="badge badge-neutral">${TB.esc(sp)}</span>`).join('')}
+        </div>
+        <div class="service-meta">
+          <span><span class="stars">${TB.stars(t.rating_avg)}</span> ${Number(t.rating_avg || 0).toFixed(1)} (${t.review_count || 0})</span>
+          <a href="/book?tailor_id=${encodeURIComponent(t.tailor_id)}" class="btn btn-primary btn-sm">Book Tailor</a>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state">No approved tailors yet.</div>';
+
+    const fbWrap = document.getElementById('home-testimonials');
+    fbWrap.innerHTML = (data.testimonials || []).map(f => `
+      <div class="card card-stitched">
+        <div class="stars mb-2" style="margin-bottom:10px;">${TB.stars(f.rating)}</div>
+        <p style="font-style:italic; color:var(--ink); margin-bottom:16px;">“${TB.esc(f.comment)}”</p>
+        <div class="flex-between small text-muted">
+          <strong>${TB.esc(f.customer_name)}</strong>
+          <span>${TB.esc(f.service_name)}</span>
+        </div>
+      </div>
+    `).join('') || '<div class="empty-state">No reviews yet.</div>';
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+});
+</script>
+{% endblock %}

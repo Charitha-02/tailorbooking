@@ -1,0 +1,368 @@
+{% extends "base.html" %}
+{% block title %}Tailor Studio Dashboard — TailorBooking{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="eyebrow">Tailor Studio Portal</span>
+      <h1>{{ current_user.full_name }}'s Workbench</h1>
+      <p>Review assigned garments, inspect customer measurement snapshots, and publish live order status updates with automated SNS alerts.</p>
+    </div>
+    <span id="tailor-approval-badge" class="badge badge-neutral">Checking status…</span>
+  </div>
+</section>
+
+<section class="dashboard-shell">
+  <div class="container">
+    <div id="tailor-status-banner"></div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Assigned Active</div>
+        <div class="kpi-value" id="t-kpi-active">0</div>
+        <div class="kpi-sub">Orders in queue</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ready / Delivered</div>
+        <div class="kpi-value" id="t-kpi-done">0</div>
+        <div class="kpi-sub">Completed workmanship</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Average Rating</div>
+        <div class="kpi-value" id="t-kpi-rating">—</div>
+        <div class="kpi-sub" id="t-kpi-reviews">0 reviews</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Upcoming Pickups</div>
+        <div class="kpi-value" id="t-kpi-pickups">0</div>
+        <div class="kpi-sub">Scheduled slots</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="tab-t-orders">Assigned Orders</button>
+      <button type="button" class="tab-btn" data-tab="tab-t-schedule">Pickup &amp; Delivery Agenda</button>
+      <button type="button" class="tab-btn" data-tab="tab-t-reviews">Customer Reviews</button>
+      <button type="button" class="tab-btn" data-tab="tab-t-profile">Studio Profile</button>
+    </div>
+
+    <div id="tab-t-orders" class="tab-panel active">
+      <div class="filter-bar">
+        <div class="chip-group" id="t-status-chips">
+          <button type="button" class="chip active" data-st="all">All Orders</button>
+          <button type="button" class="chip" data-st="Pickup Scheduled">Pickup Scheduled</button>
+          <button type="button" class="chip" data-st="Stitching">Stitching</button>
+          <button type="button" class="chip" data-st="Fitting / Alteration">Fitting</button>
+          <button type="button" class="chip" data-st="Ready for Delivery">Ready</button>
+          <button type="button" class="chip" data-st="Delivered">Delivered</button>
+        </div>
+      </div>
+      <div id="tailor-orders-list" style="display:grid; gap:18px;"></div>
+    </div>
+
+    <div id="tab-t-schedule" class="tab-panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer &amp; Garment</th>
+              <th>Pickup Schedule</th>
+              <th>Delivery Target</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="tailor-schedule-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-t-reviews" class="tab-panel">
+      <div id="tailor-reviews-list" class="grid-2"></div>
+    </div>
+
+    <div id="tab-t-profile" class="tab-panel">
+      <form id="tailor-profile-form" class="card" style="max-width:720px;">
+        <h3 style="font-size:1.6rem; margin-bottom:16px;">Studio Profile &amp; Availability</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="tp-studio">Studio Name</label>
+            <input id="tp-studio" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tp-city">City</label>
+            <input id="tp-city" class="form-control" required />
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="tp-address">Studio Address</label>
+            <input id="tp-address" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tp-exp">Years of Experience</label>
+            <input id="tp-exp" type="number" min="0" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tp-rate">Base Consultation Rate ($)</label>
+            <input id="tp-rate" type="number" min="10" step="0.5" class="form-control" />
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="tp-specs">Specialties (comma-separated)</label>
+            <input id="tp-specs" class="form-control" />
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="tp-avail">Working Hours / Availability</label>
+            <input id="tp-avail" class="form-control" />
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="tp-bio">Studio Bio</label>
+            <textarea id="tp-bio" class="form-control"></textarea>
+          </div>
+        </div>
+        <label class="flex-gap mt-2 small" style="cursor:pointer;">
+          <input id="tp-home" type="checkbox" /> Available for Home Measurement Visits
+        </label>
+        <button type="submit" class="btn btn-primary mt-3">Save Studio Profile</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- Tailor Order Update & Measurements Modal -->
+<div id="tailor-order-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="to-title">Order Workbench</h3>
+      <button type="button" class="modal-close" data-close-modal="tailor-order-modal">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="to-details"></div>
+      <hr style="border:none; border-top:1px solid var(--border); margin:20px 0;" />
+      <form id="tailor-status-form">
+        <input type="hidden" id="to-order-id" />
+        <div class="form-group mb-2">
+          <label class="form-label" for="to-status">Update Order Stage *</label>
+          <select id="to-status" class="form-control">
+            <option value="Pickup Scheduled">Pickup Scheduled</option>
+            <option value="Measured & Cut">Measured &amp; Cut</option>
+            <option value="Stitching">Stitching</option>
+            <option value="Fitting / Alteration">Fitting / Alteration</option>
+            <option value="Quality Check">Quality Check</option>
+            <option value="Ready for Delivery">Ready for Delivery</option>
+            <option value="Delivered">Delivered</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="to-note">Progress Note (sent to customer via SNS)</label>
+          <textarea id="to-note" class="form-control" placeholder="e.g., Canvas basted and lapels shaped; fitting ready Thursday."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block mt-2">Update Progress &amp; Notify Customer</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let assignedOrders = [];
+let statusFilter = 'all';
+
+async function loadTailorDashboard() {
+  try {
+    const [meRes, ordRes, fbRes] = await Promise.all([
+      TB.api('/api/auth/me'),
+      TB.api('/api/orders'),
+      TB.api('/api/feedback'),
+    ]);
+    const tp = meRes.tailor_profile || {};
+    assignedOrders = ordRes.orders || [];
+    const reviews = fbRes.feedback || [];
+
+    const badge = document.getElementById('tailor-approval-badge');
+    badge.textContent = `Studio: ${(tp.approval_status || 'pending').toUpperCase()}`;
+    badge.className = `badge ${TB.statusBadge(tp.approval_status)}`;
+
+    const banner = document.getElementById('tailor-status-banner');
+    if (tp.approval_status === 'pending') {
+      banner.innerHTML = `<div class="banner-alert banner-amber"><span><strong>Pending Admin Approval:</strong> Your tailor studio is currently under review. Once approved by an administrator, customers can discover and book your studio.</span></div>`;
+    } else if (tp.approval_status === 'suspended' || tp.approval_status === 'rejected') {
+      banner.innerHTML = `<div class="banner-alert banner-terracotta"><span>Your studio status is <strong>${TB.esc(tp.approval_status)}</strong>. Please contact an administrator for details.</span></div>`;
+    } else {
+      banner.innerHTML = '';
+    }
+
+    document.getElementById('t-kpi-active').textContent = assignedOrders.filter(o => !['Delivered', 'Cancelled'].includes(o.status)).length;
+    document.getElementById('t-kpi-done').textContent = assignedOrders.filter(o => ['Ready for Delivery', 'Delivered'].includes(o.status)).length;
+    document.getElementById('t-kpi-rating').textContent = tp.rating_avg ? `${Number(tp.rating_avg).toFixed(1)}★` : '—';
+    document.getElementById('t-kpi-reviews').textContent = `${reviews.length} customer review${reviews.length === 1 ? '' : 's'}`;
+    document.getElementById('t-kpi-pickups').textContent = assignedOrders.filter(o => o.status === 'Pickup Scheduled' || o.status === 'Pending Approval').length;
+
+    // Populate profile form
+    document.getElementById('tp-studio').value = tp.studio_name || '';
+    document.getElementById('tp-city').value = tp.city || '';
+    document.getElementById('tp-address').value = tp.studio_address || '';
+    document.getElementById('tp-exp').value = tp.experience_years || 0;
+    document.getElementById('tp-rate').value = tp.base_rate || 40;
+    document.getElementById('tp-specs').value = (tp.specialties || []).join(', ');
+    document.getElementById('tp-avail').value = tp.availability || '';
+    document.getElementById('tp-bio').value = tp.bio || '';
+    document.getElementById('tp-home').checked = Boolean(tp.home_visit_available);
+
+    renderTailorOrders();
+
+    document.getElementById('tailor-schedule-body').innerHTML = assignedOrders.length
+      ? assignedOrders.map(o => `
+          <tr>
+            <td><strong>${TB.esc(o.order_id)}</strong></td>
+            <td>${TB.esc(o.customer_name)}<br /><span class="small text-muted">${TB.esc(o.service_name)}</span></td>
+            <td>${TB.formatDate(o.pickup_date)}<br /><span class="small text-subtle">${TB.esc(o.pickup_slot)}</span></td>
+            <td>${TB.formatDate(o.delivery_date)}<br /><span class="small text-subtle">${TB.esc(o.delivery_slot)}</span></td>
+            <td><span class="badge ${TB.statusBadge(o.status)}">${TB.esc(o.status)}</span></td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="5" class="text-muted" style="text-align:center;">No scheduled pickups or deliveries yet.</td></tr>`;
+
+    document.getElementById('tailor-reviews-list').innerHTML = reviews.length
+      ? reviews.map(f => `
+          <div class="card">
+            <div class="flex-between">
+              <span class="stars">${TB.stars(f.rating)}</span>
+              <span class="small text-subtle">${TB.formatDate(f.created_at)}</span>
+            </div>
+            <h4 style="margin:8px 0 4px;">${TB.esc(f.service_name)}</h4>
+            <p class="small text-muted">“${TB.esc(f.comment)}”</p>
+            <div class="small mt-2"><strong>— ${TB.esc(f.customer_name)}</strong></div>
+          </div>
+        `).join('')
+      : '<div class="empty-state" style="grid-column:1/-1;"><h4>No reviews yet</h4><p>Customer ratings appear here after order delivery.</p></div>';
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+}
+
+function renderTailorOrders() {
+  const list = assignedOrders.filter(o => statusFilter === 'all' || o.status === statusFilter);
+  const wrap = document.getElementById('tailor-orders-list');
+  if (!list.length) {
+    wrap.innerHTML = `<div class="empty-state"><h4>No assigned orders in this stage</h4><p>Orders assigned to your studio will appear here.</p></div>`;
+    return;
+  }
+  wrap.innerHTML = list.map(o => `
+    <div class="card">
+      <div class="flex-between">
+        <div>
+          <div class="flex-gap">
+            <strong style="font-family:var(--font-serif); font-size:1.35rem;">${TB.esc(o.service_name)}</strong>
+            <span class="badge ${TB.statusBadge(o.status)}">${TB.esc(o.status)}</span>
+            <span class="badge badge-neutral">${TB.esc(o.order_id)}</span>
+          </div>
+          <div class="small text-muted mt-1">
+            Client: <strong>${TB.esc(o.customer_name)}</strong> (${TB.esc(o.customer_phone || o.customer_email)}) · Delivery Target: <strong>${TB.formatDate(o.delivery_date)}</strong>
+          </div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openOrderModal('${TB.esc(o.order_id)}')">Inspect &amp; Update</button>
+      </div>
+      ${TB.renderProgressTrack(o.status)}
+      <p class="small text-muted mt-2"><strong>Preferences:</strong> ${TB.esc(o.preferences || 'No extra preferences specified.')}</p>
+      ${o.fabric_notes ? `<p class="small text-muted mt-1"><strong>Fabric:</strong> ${TB.esc(o.fabric_notes)}</p>` : ''}
+    </div>
+  `).join('');
+}
+
+window.openOrderModal = (id) => {
+  const o = assignedOrders.find(x => x.order_id === id);
+  if (!o) return;
+  document.getElementById('to-title').textContent = `${o.order_id} — ${o.service_name}`;
+  document.getElementById('to-order-id').value = o.order_id;
+  document.getElementById('to-status').value = o.status === 'Pending Approval' ? 'Pickup Scheduled' : o.status;
+  document.getElementById('to-note').value = o.tailor_notes || '';
+
+  const m = o.measurement_snapshot;
+  const u = m && m.unit === 'cm' ? 'cm' : 'in';
+  const mHtml = m ? `
+    <h4 style="margin:14px 0 6px;">Customer Measurements (${TB.esc(m.profile_name)} · ${TB.esc(m.fit_preference)})</h4>
+    <div class="measure-grid">
+      <div class="measure-cell"><span>Chest</span><strong>${m.chest || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Waist</span><strong>${m.waist || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Hip</span><strong>${m.hip || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Shoulder</span><strong>${m.shoulder || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Sleeve</span><strong>${m.sleeve || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Neck</span><strong>${m.neck || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Inseam</span><strong>${m.inseam || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Outseam</span><strong>${m.outseam || 0} ${u}</strong></div>
+      <div class="measure-cell"><span>Length</span><strong>${m.garment_length || 0} ${u}</strong></div>
+    </div>
+    ${m.notes ? `<p class="small text-muted mt-1"><strong>Measurement Notes:</strong> ${TB.esc(m.notes)}</p>` : ''}
+  ` : `<div class="banner-alert banner-amber mt-2" style="margin-bottom:0;">Fresh measurements requested during ${TB.esc(o.appointment_type)}.</div>`;
+
+  document.getElementById('to-details').innerHTML = `
+    <div class="grid-2 small">
+      <div><strong>Customer:</strong> ${TB.esc(o.customer_name)}<br /><strong>Phone:</strong> ${TB.esc(o.customer_phone)}<br /><strong>Pickup:</strong> ${TB.formatDate(o.pickup_date)} (${TB.esc(o.pickup_slot)})</div>
+      <div><strong>Fabric:</strong> ${TB.esc(o.fabric_source)}<br /><strong>Delivery:</strong> ${TB.formatDate(o.delivery_date)} (${TB.esc(o.delivery_slot)})<br /><strong>Address:</strong> ${TB.esc(o.pickup_address)}</div>
+    </div>
+    <p class="small mt-2"><strong>Fabric Notes:</strong> ${TB.esc(o.fabric_notes || '—')}</p>
+    <p class="small mt-1"><strong>Preferences:</strong> ${TB.esc(o.preferences || '—')}</p>
+    ${mHtml}
+  `;
+  TB.openModal('tailor-order-modal');
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  TB.initTabs();
+  loadTailorDashboard();
+
+  document.querySelectorAll('#t-status-chips .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#t-status-chips .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      statusFilter = chip.dataset.st;
+      renderTailorOrders();
+    });
+  });
+
+  document.getElementById('tailor-status-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('to-order-id').value;
+    try {
+      const res = await TB.api(`/api/orders/${encodeURIComponent(id)}/status`, {
+        method: 'PUT',
+        body: {
+          status: document.getElementById('to-status').value,
+          note: document.getElementById('to-note').value.trim(),
+        },
+      });
+      TB.toast(`${res.message} Customer notified.`, 'success');
+      TB.closeModal('tailor-order-modal');
+      loadTailorDashboard();
+    } catch (err) {
+      TB.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('tailor-profile-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await TB.api('/api/tailors/profile', {
+        method: 'PUT',
+        body: {
+          studio_name: document.getElementById('tp-studio').value.trim(),
+          city: document.getElementById('tp-city').value.trim(),
+          studio_address: document.getElementById('tp-address').value.trim(),
+          experience_years: Number(document.getElementById('tp-exp').value || 0),
+          base_rate: Number(document.getElementById('tp-rate').value || 40),
+          specialties: document.getElementById('tp-specs').value,
+          availability: document.getElementById('tp-avail').value.trim(),
+          bio: document.getElementById('tp-bio').value.trim(),
+          home_visit_available: document.getElementById('tp-home').checked,
+        },
+      });
+      TB.toast(res.message, 'success');
+      loadTailorDashboard();
+    } catch (err) {
+      TB.toast(err.message, 'error');
+    }
+  });
+});
+</script>
+{% endblock %}

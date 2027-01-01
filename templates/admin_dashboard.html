@@ -1,0 +1,555 @@
+{% extends "base.html" %}
+{% block title %}Admin Command Center — TailorBooking{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container flex-between">
+    <div>
+      <span class="eyebrow">Operations &amp; Governance</span>
+      <h1>Administrator Command Center</h1>
+      <p>Approve tailor registrations, monitor orders &amp; assignments, manage service catalog, moderate feedback, resolve escalations, and audit SNS notifications.</p>
+    </div>
+    <span class="badge {{ 'badge-sage' if app_mode == 'aws' else 'badge-amber' }}">
+      {{ 'AWS DynamoDB + SNS (' ~ aws_region ~ ')' if app_mode == 'aws' else 'Local Demo Mode (JSON)' }}
+    </span>
+  </div>
+</section>
+
+<section class="dashboard-shell">
+  <div class="container">
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Orders / Revenue</div>
+        <div class="kpi-value" id="a-kpi-revenue">$0</div>
+        <div class="kpi-sub" id="a-kpi-orders">0 total orders</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pending Tailors</div>
+        <div class="kpi-value" id="a-kpi-pending">0</div>
+        <div class="kpi-sub" id="a-kpi-approved">0 approved studios</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Open Escalations</div>
+        <div class="kpi-value" id="a-kpi-esc">0</div>
+        <div class="kpi-sub">Needs attention</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">SNS Notifications</div>
+        <div class="kpi-value" id="a-kpi-sns">0</div>
+        <div class="kpi-sub" id="a-kpi-rating">Avg rating —</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab-btn active" data-tab="tab-a-tailors">Tailor Approvals</button>
+      <button type="button" class="tab-btn" data-tab="tab-a-orders">All Bookings</button>
+      <button type="button" class="tab-btn" data-tab="tab-a-escalations">Escalations</button>
+      <button type="button" class="tab-btn" data-tab="tab-a-feedback">Feedback</button>
+      <button type="button" class="tab-btn" data-tab="tab-a-services">Services Catalog</button>
+      <button type="button" class="tab-btn" data-tab="tab-a-sns">SNS Notification Log</button>
+    </div>
+
+    <!-- Tailors Tab -->
+    <div id="tab-a-tailors" class="tab-panel active">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tailor / Studio</th>
+              <th>City &amp; Experience</th>
+              <th>Specialties</th>
+              <th>Rating</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admin-tailors-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Orders Tab -->
+    <div id="tab-a-orders" class="tab-panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Customer &amp; Service</th>
+              <th>Assigned Tailor</th>
+              <th>Pickup / Delivery</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Assign</th>
+            </tr>
+          </thead>
+          <tbody id="admin-orders-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Escalations Tab -->
+    <div id="tab-a-escalations" class="tab-panel">
+      <div id="admin-escalations-list" style="display:grid; gap:16px;"></div>
+    </div>
+
+    <!-- Feedback Tab -->
+    <div id="tab-a-feedback" class="tab-panel">
+      <div id="admin-feedback-list" style="display:grid; gap:16px;"></div>
+    </div>
+
+    <!-- Services Catalog Tab -->
+    <div id="tab-a-services" class="tab-panel">
+      <div class="flex-between mb-2">
+        <h2 style="font-size:1.7rem;">Service Catalog Management</h2>
+        <button type="button" class="btn btn-primary btn-sm" id="add-service-btn">+ Add Service</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Service Name</th>
+              <th>Category</th>
+              <th>Base Price</th>
+              <th>Est. Days</th>
+              <th>Active</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admin-services-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- SNS Log Tab -->
+    <div id="tab-a-sns" class="tab-panel">
+      <div class="card mb-3">
+        <div class="flex-between mb-2">
+          <div>
+            <h3 style="font-size:1.55rem;">Dispatch Test SNS Notification</h3>
+            <p class="small text-muted">Verifies Amazon SNS publish (AWS mode) or local simulation logging (demo mode).</p>
+          </div>
+          <span class="badge {{ 'badge-sage' if app_mode == 'aws' else 'badge-amber' }}">{{ app_mode|upper }} MODE</span>
+        </div>
+        <form id="sns-test-form" class="form-grid-3" style="align-items:end;">
+          <div class="form-group">
+            <label class="form-label" for="sns-to">Recipient Email</label>
+            <input id="sns-to" type="email" class="form-control" value="{{ current_user.email }}" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="sns-subj">Subject</label>
+            <input id="sns-subj" class="form-control" value="TailorBooking Cloud Notification Check" required />
+          </div>
+          <div>
+            <button type="submit" class="btn btn-brass btn-block">Send Test Alert</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Event</th>
+              <th>Recipient</th>
+              <th>Subject &amp; Message</th>
+              <th>Channel / Status</th>
+            </tr>
+          </thead>
+          <tbody id="admin-sns-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Service Modal -->
+<div id="service-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="srv-modal-title">Add Service</h3>
+      <button type="button" class="modal-close" data-close-modal="service-modal">&times;</button>
+    </div>
+    <form id="service-form">
+      <div class="modal-body">
+        <input type="hidden" id="srv-id" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="srv-name">Service Name *</label>
+            <input id="srv-name" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="srv-cat">Category</label>
+            <select id="srv-cat" class="form-control">
+              {% for cat in service_categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="srv-price">Base Price ($) *</label>
+            <input id="srv-price" type="number" step="0.5" min="1" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="srv-days">Estimated Days *</label>
+            <input id="srv-days" type="number" min="1" class="form-control" value="5" required />
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="srv-desc">Description</label>
+            <textarea id="srv-desc" class="form-control"></textarea>
+          </div>
+        </div>
+        <label class="flex-gap mt-2 small"><input id="srv-active" type="checkbox" checked /> Active &amp; bookable by customers</label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="service-modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Service</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Escalation Resolution Modal -->
+<div id="escalation-modal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Resolve Escalation</h3>
+      <button type="button" class="modal-close" data-close-modal="escalation-modal">&times;</button>
+    </div>
+    <form id="esc-resolve-form">
+      <div class="modal-body">
+        <input type="hidden" id="er-id" />
+        <p class="small text-muted mb-2" id="er-summary"></p>
+        <div class="form-group mb-2">
+          <label class="form-label" for="er-status">Status</label>
+          <select id="er-status" class="form-control">
+            <option value="open">Open</option>
+            <option value="in_review">In Review</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="er-notes">Resolution Notes (notifies customer)</label>
+          <textarea id="er-notes" class="form-control" required></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="escalation-modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update &amp; Notify Customer</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let adminTailors = [];
+let adminOrders = [];
+let adminServices = [];
+let adminEscalations = [];
+let adminFeedback = [];
+
+async function loadAdmin() {
+  try {
+    const [anaRes, tlrRes, ordRes, escRes, fbRes, srvRes, ntfRes] = await Promise.all([
+      TB.api('/api/admin/analytics'),
+      TB.api('/api/tailors'),
+      TB.api('/api/orders'),
+      TB.api('/api/escalations'),
+      TB.api('/api/feedback'),
+      TB.api('/api/services?all=1'),
+      TB.api('/api/notifications'),
+    ]);
+
+    const k = anaRes.kpis || {};
+    document.getElementById('a-kpi-revenue').textContent = TB.money(k.revenue);
+    document.getElementById('a-kpi-orders').textContent = `${k.total_orders || 0} orders (${k.active_orders || 0} active)`;
+    document.getElementById('a-kpi-pending').textContent = k.pending_tailors || 0;
+    document.getElementById('a-kpi-approved').textContent = `${k.approved_tailors || 0} approved studios`;
+    document.getElementById('a-kpi-esc').textContent = k.open_escalations || 0;
+    document.getElementById('a-kpi-sns').textContent = k.notifications_sent || 0;
+    document.getElementById('a-kpi-rating').textContent = `Avg rating ${Number(k.avg_rating || 0).toFixed(1)}★`;
+
+    adminTailors = tlrRes.tailors || [];
+    adminOrders = ordRes.orders || [];
+    adminServices = srvRes.services || [];
+    adminEscalations = escRes.escalations || [];
+    adminFeedback = fbRes.feedback || [];
+    const notifs = ntfRes.notifications || [];
+
+    const approvedTailors = adminTailors.filter(t => t.approval_status === 'approved');
+
+    // Tailors Table
+    document.getElementById('admin-tailors-body').innerHTML = adminTailors.map(t => `
+      <tr>
+        <td><strong>${TB.esc(t.studio_name)}</strong><br /><span class="small text-muted">${TB.esc(t.full_name)} · ${TB.esc(t.email)}</span></td>
+        <td>${TB.esc(t.city)}<br /><span class="small text-subtle">${TB.esc(t.experience_years)} yrs exp</span></td>
+        <td>${(t.specialties || []).map(s => `<span class="badge badge-neutral" style="margin:2px;">${TB.esc(s)}</span>`).join('')}</td>
+        <td>${t.rating_avg ? `${Number(t.rating_avg).toFixed(1)}★ (${t.review_count})` : 'New'}</td>
+        <td><span class="badge ${TB.statusBadge(t.approval_status)}">${TB.esc(t.approval_status)}</span></td>
+        <td>
+          <div class="flex-gap">
+            ${t.approval_status !== 'approved' ? `<button class="btn btn-sage btn-sm" onclick="setTailorStatus('${TB.esc(t.tailor_id)}', 'approved')">Approve</button>` : ''}
+            ${t.approval_status === 'pending' ? `<button class="btn btn-danger btn-sm" onclick="setTailorStatus('${TB.esc(t.tailor_id)}', 'rejected')">Reject</button>` : ''}
+            ${t.approval_status === 'approved' ? `<button class="btn btn-outline btn-sm" onclick="setTailorStatus('${TB.esc(t.tailor_id)}', 'suspended')">Suspend</button>` : ''}
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    // Orders Table
+    document.getElementById('admin-orders-body').innerHTML = adminOrders.map(o => `
+      <tr>
+        <td><strong>${TB.esc(o.order_id)}</strong></td>
+        <td>${TB.esc(o.customer_name)}<br /><span class="small text-muted">${TB.esc(o.service_name)}</span></td>
+        <td>${TB.esc(o.studio_name)}<br /><span class="small text-subtle">${TB.esc(o.tailor_name)}</span></td>
+        <td class="small">P: ${TB.formatDate(o.pickup_date)}<br />D: ${TB.formatDate(o.delivery_date)}</td>
+        <td><strong>${TB.money(o.total_price)}</strong></td>
+        <td><span class="badge ${TB.statusBadge(o.status)}">${TB.esc(o.status)}</span></td>
+        <td>
+          <select class="form-control" style="padding:5px 8px; font-size:0.78rem; min-width:150px;" onchange="assignTailor('${TB.esc(o.order_id)}', this.value)">
+            <option value="">Reassign…</option>
+            ${approvedTailors.map(t => `<option value="${TB.esc(t.tailor_id)}" ${t.tailor_id === o.tailor_id ? 'selected' : ''}>${TB.esc(t.studio_name)}</option>`).join('')}
+          </select>
+        </td>
+      </tr>
+    `).join('');
+
+    // Escalations
+    document.getElementById('admin-escalations-list').innerHTML = adminEscalations.length
+      ? adminEscalations.map(e => `
+          <div class="card">
+            <div class="flex-between">
+              <div class="flex-gap">
+                <strong>${TB.esc(e.escalation_id)}</strong>
+                <span class="badge ${TB.statusBadge(e.priority)}">${TB.esc(e.priority)}</span>
+                <span class="badge ${TB.statusBadge(e.status)}">${TB.esc(e.status.replace('_', ' '))}</span>
+                <span class="small text-muted">${TB.esc(e.category)}</span>
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="openEscModal('${TB.esc(e.escalation_id)}')">Manage</button>
+            </div>
+            <h4 style="margin:8px 0 4px;">${TB.esc(e.subject)}</h4>
+            <p class="small text-muted">${TB.esc(e.description)}</p>
+            <div class="small text-subtle mt-1">Raised by ${TB.esc(e.customer_name)} ${e.order_id ? `· Order ${TB.esc(e.order_id)}` : ''}</div>
+            ${e.resolution_notes ? `<div class="banner-alert banner-sage mt-2" style="margin-bottom:0; padding:8px 12px;"><span><strong>Notes:</strong> ${TB.esc(e.resolution_notes)}</span></div>` : ''}
+          </div>
+        `).join('')
+      : '<div class="empty-state"><h4>No escalations</h4><p>Customer complaints and reschedule requests appear here.</p></div>';
+
+    // Feedback
+    document.getElementById('admin-feedback-list').innerHTML = adminFeedback.length
+      ? adminFeedback.map(f => `
+          <div class="card">
+            <div class="flex-between">
+              <div>
+                <span class="stars">${TB.stars(f.rating)}</span>
+                <strong class="small" style="margin-left:8px;">${TB.esc(f.customer_name)}</strong>
+                <span class="small text-muted">on ${TB.esc(f.service_name)}</span>
+              </div>
+              <div class="flex-gap">
+                <span class="badge ${f.is_visible ? 'badge-sage' : 'badge-neutral'}">${f.is_visible ? 'Visible' : 'Hidden'}</span>
+                <button class="btn btn-outline btn-sm" onclick="toggleFeedback('${TB.esc(f.feedback_id)}', ${!f.is_visible})">${f.is_visible ? 'Hide' : 'Publish'}</button>
+                <button class="btn btn-outline btn-sm" onclick="replyFeedback('${TB.esc(f.feedback_id)}')">Reply</button>
+              </div>
+            </div>
+            <p class="small mt-1">${TB.esc(f.comment)}</p>
+            ${f.admin_reply ? `<div class="small mt-2" style="color:var(--sage);"><strong>Admin reply:</strong> ${TB.esc(f.admin_reply)}</div>` : ''}
+          </div>
+        `).join('')
+      : '<div class="empty-state"><h4>No feedback submitted yet</h4></div>';
+
+    // Services
+    document.getElementById('admin-services-body').innerHTML = adminServices.map(s => `
+      <tr>
+        <td><strong>${TB.esc(s.name)}</strong><br /><span class="small text-muted">${TB.esc(s.description).slice(0, 72)}…</span></td>
+        <td><span class="badge badge-brass">${TB.esc(s.category)}</span></td>
+        <td>${TB.money(s.base_price)}</td>
+        <td>${TB.esc(s.estimated_days)} days</td>
+        <td><span class="badge ${s.is_active ? 'badge-sage' : 'badge-neutral'}">${s.is_active ? 'Yes' : 'No'}</span></td>
+        <td>
+          <div class="flex-gap">
+            <button class="btn btn-outline btn-sm" onclick="editService('${TB.esc(s.service_id)}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteService('${TB.esc(s.service_id)}')">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+
+    // SNS Log
+    document.getElementById('admin-sns-body').innerHTML = notifs.map(n => `
+      <tr>
+        <td class="small text-subtle">${TB.formatDateTime(n.created_at)}</td>
+        <td><span class="badge badge-brass">${TB.esc(n.event_type)}</span></td>
+        <td class="small">${TB.esc(n.recipient_email)}</td>
+        <td class="small"><strong>${TB.esc(n.subject)}</strong><br /><span class="text-muted">${TB.esc(n.message)}</span></td>
+        <td><span class="badge ${TB.statusBadge(n.status)}">${TB.esc(n.channel)} · ${TB.esc(n.status)}</span></td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+}
+
+window.setTailorStatus = async (tailorId, status) => {
+  try {
+    const res = await TB.api(`/api/admin/tailors/${encodeURIComponent(tailorId)}/status`, {
+      method: 'PUT',
+      body: { approval_status: status },
+    });
+    TB.toast(res.message, 'success');
+    loadAdmin();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+};
+
+window.assignTailor = async (orderId, tailorId) => {
+  if (!tailorId) return;
+  try {
+    const res = await TB.api(`/api/orders/${encodeURIComponent(orderId)}/assign`, {
+      method: 'PUT',
+      body: { tailor_id: tailorId },
+    });
+    TB.toast(res.message, 'success');
+    loadAdmin();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+};
+
+window.openEscModal = (id) => {
+  const e = adminEscalations.find(x => x.escalation_id === id);
+  if (!e) return;
+  document.getElementById('er-id').value = e.escalation_id;
+  document.getElementById('er-summary').textContent = `${e.escalation_id} (${e.customer_name}): ${e.subject}`;
+  document.getElementById('er-status').value = e.status === 'open' ? 'resolved' : e.status;
+  document.getElementById('er-notes').value = e.resolution_notes || '';
+  TB.openModal('escalation-modal');
+};
+
+window.toggleFeedback = async (id, makeVisible) => {
+  try {
+    const res = await TB.api(`/api/feedback/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: { is_visible: makeVisible },
+    });
+    TB.toast(res.message, 'success');
+    loadAdmin();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+};
+
+window.replyFeedback = async (id) => {
+  const f = adminFeedback.find(x => x.feedback_id === id);
+  const reply = prompt('Enter administrator reply:', f?.admin_reply || '');
+  if (reply === null) return;
+  try {
+    const res = await TB.api(`/api/feedback/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: { admin_reply: reply.trim() },
+    });
+    TB.toast(res.message, 'success');
+    loadAdmin();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+};
+
+function openServiceModal(s = null) {
+  document.getElementById('srv-modal-title').textContent = s ? 'Edit Service' : 'Add Service';
+  document.getElementById('srv-id').value = s ? s.service_id : '';
+  document.getElementById('srv-name').value = s ? s.name : '';
+  document.getElementById('srv-cat').value = s ? s.category : 'Bespoke Stitching';
+  document.getElementById('srv-price').value = s ? s.base_price : '';
+  document.getElementById('srv-days').value = s ? s.estimated_days : 5;
+  document.getElementById('srv-desc').value = s ? s.description : '';
+  document.getElementById('srv-active').checked = s ? Boolean(s.is_active) : true;
+  TB.openModal('service-modal');
+}
+
+window.editService = (id) => {
+  const s = adminServices.find(x => x.service_id === id);
+  if (s) openServiceModal(s);
+};
+
+window.deleteService = async (id) => {
+  if (!confirm('Delete this service from the catalog?')) return;
+  try {
+    const res = await TB.api(`/api/services/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    TB.toast(res.message, 'success');
+    loadAdmin();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  TB.initTabs();
+  loadAdmin();
+
+  document.getElementById('add-service-btn').addEventListener('click', () => openServiceModal(null));
+
+  document.getElementById('service-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('srv-id').value;
+    const payload = {
+      name: document.getElementById('srv-name').value.trim(),
+      category: document.getElementById('srv-cat').value,
+      base_price: Number(document.getElementById('srv-price').value),
+      estimated_days: Number(document.getElementById('srv-days').value),
+      description: document.getElementById('srv-desc').value.trim(),
+      is_active: document.getElementById('srv-active').checked,
+    };
+    try {
+      const res = await TB.api(id ? `/api/services/${encodeURIComponent(id)}` : '/api/services', {
+        method: id ? 'PUT' : 'POST',
+        body: payload,
+      });
+      TB.toast(res.message, 'success');
+      TB.closeModal('service-modal');
+      loadAdmin();
+    } catch (err) {
+      TB.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('esc-resolve-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('er-id').value;
+    try {
+      const res = await TB.api(`/api/escalations/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: {
+          status: document.getElementById('er-status').value,
+          resolution_notes: document.getElementById('er-notes').value.trim(),
+        },
+      });
+      TB.toast(res.message, 'success');
+      TB.closeModal('escalation-modal');
+      loadAdmin();
+    } catch (err) {
+      TB.toast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('sns-test-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const res = await TB.api('/api/notifications/test', {
+        method: 'POST',
+        body: {
+          recipient_email: document.getElementById('sns-to').value.trim(),
+          subject: document.getElementById('sns-subj').value.trim(),
+        },
+      });
+      TB.toast(res.message, 'success');
+      loadAdmin();
+    } catch (err) {
+      TB.toast(err.message, 'error');
+    }
+  });
+});
+</script>
+{% endblock %}

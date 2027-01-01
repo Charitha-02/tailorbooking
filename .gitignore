@@ -1,0 +1,22 @@
+# Python virtual environments & bytecode
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment & local secrets
+.env
+.env.local
+
+# Flask local runtime data (keep demo_data.json template? Ignoring runtime overrides if desired)
+instance/*.tmp
+instance/*.bak
+instance/secret_key.txt
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

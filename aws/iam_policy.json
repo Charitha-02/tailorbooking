@@ -1,0 +1,40 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "TailorBookingDynamoDBTableAccess",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:BatchWriteItem",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Users",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_TailorProfiles",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Services",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Measurements",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Orders",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Feedback",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Escalations",
+        "arn:aws:dynamodb:REGION:ACCOUNT_ID:table/TailorBooking_Notifications"
+      ]
+    },
+    {
+      "Sid": "TailorBookingSNSPublish",
+      "Effect": "Allow",
+      "Action": [
+        "sns:Publish",
+        "sns:GetTopicAttributes"
+      ],
+      "Resource": "arn:aws:sns:REGION:ACCOUNT_ID:TailorBookingNotifications"
+    }
+  ]
+}

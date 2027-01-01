@@ -1,0 +1,15 @@
+[Unit]
+Description=TailorBooking Flask Application (Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User=ec2-user
+WorkingDirectory=/opt/tailorbooking
+EnvironmentFile=/opt/tailorbooking/.env
+ExecStart=/opt/tailorbooking/.venv/bin/gunicorn --workers 3 --bind 0.0.0.0:5000 --access-logfile - --error-logfile - app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

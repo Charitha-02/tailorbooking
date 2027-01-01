@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}Book Appointment &amp; Delivery — TailorBooking{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <span class="eyebrow">Appointment &amp; Order Scheduling</span>
+    <h1>Book Your Tailoring Service</h1>
+    <p>Choose your stitching or alteration service, attach a saved measurement profile, and schedule doorstep pickup and delivery dates.</p>
+  </div>
+</section>
+
+<section class="dashboard-shell">
+  <div class="container">
+    {% if not current_user %}
+      <div class="banner-alert banner-amber">
+        <span>Sign in or create a customer account to submit your booking and receive automated confirmation notifications.</span>
+        <div class="flex-gap">
+          <a href="{{ url_for('login_page') }}" class="btn btn-primary btn-sm">Sign In</a>
+          <a href="{{ url_for('register_page') }}" class="btn btn-outline btn-sm">Register</a>
+        </div>
+      </div>
+    {% elif current_user.role == 'tailor' %}
+      <div class="banner-alert banner-amber">
+        <span>You are signed in as a Tailor. To place a customer order, please sign in with a customer account.</span>
+        <a href="{{ url_for('tailor_dashboard_page') }}" class="btn btn-outline btn-sm">Go to Tailor Dashboard</a>
+      </div>
+    {% endif %}
+
+    <div class="booking-layout">
+      <form id="booking-form" class="card">
+        <h2 style="font-size:1.75rem; margin-bottom:18px;">1. Service &amp; Master Tailor</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="service_id">Tailoring Service *</label>
+            <select id="service_id" name="service_id" class="form-control" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tailor_id">Preferred Tailor Studio</label>
+            <select id="tailor_id" name="tailor_id" class="form-control">
+              <option value="">Auto-assign best available tailor</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="appointment_type">Consultation Mode *</label>
+            <select id="appointment_type" name="appointment_type" class="form-control">
+              <option value="Home Measurement Visit">Home Measurement Visit</option>
+              <option value="In-Studio Consultation">In-Studio Consultation</option>
+              <option value="Doorstep Pickup Only">Doorstep Pickup Only (Existing Measurements)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="urgency">Turnaround Speed *</label>
+            <select id="urgency" name="urgency" class="form-control">
+              <option value="standard">Standard Turnaround (+$0.00)</option>
+              <option value="express">Express 48–72h Priority (+$25.00)</option>
+              <option value="rush">Rush Overnight Studio (+$55.00)</option>
+            </select>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:24px 0;" />
+
+        <div class="flex-between mb-2">
+          <h2 style="font-size:1.75rem;">2. Measurement Profile &amp; Fabric</h2>
+          {% if current_user and current_user.role == 'customer' %}
+            <a href="{{ url_for('customer_dashboard_page') }}#measurements" class="small" style="color:var(--brass); font-weight:600;">+ Manage Measurements</a>
+          {% endif %}
+        </div>
+        <div class="form-grid">
+          <div class="form-group full">
+            <label class="form-label" for="measurement_id">Attach Saved Measurements</label>
+            <select id="measurement_id" name="measurement_id" class="form-control">
+              <option value="">Take fresh measurements during appointment</option>
+            </select>
+            <div id="measurement-preview" class="measure-grid" style="display:none;"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="fabric_source">Fabric Source</label>
+            <select id="fabric_source" name="fabric_source" class="form-control">
+              <option value="Customer-Provided Fabric">Customer-Provided Fabric</option>
+              <option value="Studio Sourced Fabric">Studio Sourced Fabric</option>
+              <option value="Existing Garment">Existing Garment (Alteration/Repair)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="customer_phone">Contact Phone *</label>
+            <input id="customer_phone" name="customer_phone" type="tel" class="form-control" value="{{ current_user.phone if current_user else '' }}" placeholder="+91 98112 33445" required />
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="fabric_notes">Fabric / Garment Details</label>
+            <textarea id="fabric_notes" name="fabric_notes" class="form-control" placeholder="e.g., Navy Italian wool (3m), charcoal blazer sleeves to shorten by 0.75 in…"></textarea>
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="preferences">Styling &amp; Fit Preferences</label>
+            <textarea id="preferences" name="preferences" class="form-control" placeholder="e.g., Slim fit, notch lapel, mother-of-pearl buttons, blind-stitch hem…"></textarea>
+          </div>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border); margin:24px 0;" />
+
+        <h2 style="font-size:1.75rem; margin-bottom:18px;">3. Appointment, Pickup &amp; Delivery Schedule</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="appointment_date">Appointment Date *</label>
+            <input id="appointment_date" name="appointment_date" type="date" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="appointment_slot">Appointment Time Slot *</label>
+            <select id="appointment_slot" name="appointment_slot" class="form-control">
+              {% for slot in time_slots %}<option value="{{ slot }}">{{ slot }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pickup_date">Fabric / Garment Pickup Date *</label>
+            <input id="pickup_date" name="pickup_date" type="date" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="pickup_slot">Pickup Window *</label>
+            <select id="pickup_slot" name="pickup_slot" class="form-control">
+              {% for slot in time_slots %}<option value="{{ slot }}">{{ slot }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="pickup_address">Pickup Address *</label>
+            <input id="pickup_address" name="pickup_address" type="text" class="form-control" value="{{ current_user.address if current_user else '' }}" placeholder="Street address, apartment, city, postal code" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="delivery_date">Target Delivery Date *</label>
+            <input id="delivery_date" name="delivery_date" type="date" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="delivery_slot">Delivery Window *</label>
+            <select id="delivery_slot" name="delivery_slot" class="form-control">
+              {% for slot in time_slots %}
+                <option value="{{ slot }}" {% if loop.index == 4 %}selected{% endif %}>{{ slot }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group full">
+            <label class="form-label" for="delivery_address">Delivery Address (leave blank if same as pickup)</label>
+            <input id="delivery_address" name="delivery_address" type="text" class="form-control" value="{{ current_user.address if current_user else '' }}" placeholder="Same as pickup address" />
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <button id="submit-booking-btn" type="submit" class="btn btn-primary btn-lg btn-block" {% if not current_user or current_user.role == 'tailor' %}disabled{% endif %}>
+            Confirm Appointment &amp; Send Notification
+          </button>
+        </div>
+      </form>
+
+      <aside class="card summary-sticky">
+        <span class="eyebrow">Booking Summary</span>
+        <h3 style="font-size:1.6rem; margin-bottom:14px;">Order Estimate</h3>
+        <div class="summary-row">
+          <span class="text-muted">Service</span>
+          <strong id="sum-service" style="text-align:right;">—</strong>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Tailor Studio</span>
+          <strong id="sum-tailor" style="text-align:right;">Auto-assign</strong>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Pickup Date</span>
+          <span id="sum-pickup">—</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Delivery Date</span>
+          <span id="sum-delivery">—</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Base Price</span>
+          <span id="sum-base">$0.00</span>
+        </div>
+        <div class="summary-row">
+          <span class="text-muted">Speed Surcharge</span>
+          <span id="sum-surcharge">$0.00</span>
+        </div>
+        <div class="summary-total">
+          <span>Total</span>
+          <span id="sum-total">$0.00</span>
+        </div>
+        <div class="card-stitched mt-3" style="padding:14px; border-radius:8px;">
+          <strong class="small" style="display:block; margin-bottom:4px;">Automated Confirmation</strong>
+          <p class="small text-muted">
+            Upon booking, TailorBooking persists your order in {{ 'Amazon DynamoDB' if app_mode == 'aws' else 'the local JSON store' }} and triggers an {{ 'Amazon SNS email notification' if app_mode == 'aws' else 'SNS-simulated confirmation alert' }}.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const IS_AUTH = {{ 'true' if (current_user and current_user.role in ['customer', 'admin']) else 'false' }};
+let servicesMap = {};
+let tailorsMap = {};
+let measurementsList = [];
+
+const SURCHARGES = { standard: 0, express: 25, rush: 55 };
+
+function isoPlus(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().split('T')[0];
+}
+
+function updateSummary() {
+  const srv = servicesMap[document.getElementById('service_id').value];
+  const tlr = tailorsMap[document.getElementById('tailor_id').value];
+  const urg = document.getElementById('urgency').value;
+  const base = Number(srv?.base_price || 0);
+  const sur = SURCHARGES[urg] || 0;
+
+  document.getElementById('sum-service').textContent = srv ? srv.name : '—';
+  document.getElementById('sum-tailor').textContent = tlr ? tlr.studio_name : 'Auto-assign';
+  document.getElementById('sum-pickup').textContent = TB.formatDate(document.getElementById('pickup_date').value);
+  document.getElementById('sum-delivery').textContent = TB.formatDate(document.getElementById('delivery_date').value);
+  document.getElementById('sum-base').textContent = TB.money(base);
+  document.getElementById('sum-surcharge').textContent = TB.money(sur);
+  document.getElementById('sum-total').textContent = TB.money(base + sur);
+}
+
+function updateMeasurementPreview() {
+  const id = document.getElementById('measurement_id').value;
+  const wrap = document.getElementById('measurement-preview');
+  const m = measurementsList.find(item => item.measurement_id === id);
+  if (!m) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+  const unit = m.unit === 'cm' ? 'cm' : 'in';
+  const pairs = [
+    ['Chest', m.chest], ['Waist', m.waist], ['Hip', m.hip],
+    ['Shoulder', m.shoulder], ['Sleeve', m.sleeve], ['Length', m.garment_length],
+  ].filter(([, v]) => Number(v) > 0);
+  wrap.style.display = 'grid';
+  wrap.innerHTML = pairs.map(([lbl, val]) => `
+    <div class="measure-cell"><span>${lbl}</span><strong>${val} ${unit}</strong></div>
+  `).join('');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const params = new URLSearchParams(window.location.search);
+  const preService = params.get('service_id');
+  const preTailor = params.get('tailor_id');
+
+  document.getElementById('appointment_date').value = isoPlus(1);
+  document.getElementById('pickup_date').value = isoPlus(1);
+  document.getElementById('delivery_date').value = isoPlus(6);
+
+  try {
+    const [srvRes, tlrRes] = await Promise.all([
+      TB.api('/api/services'),
+      TB.api('/api/tailors'),
+    ]);
+    const srvSel = document.getElementById('service_id');
+    (srvRes.services || []).forEach(s => {
+      servicesMap[s.service_id] = s;
+      const opt = document.createElement('option');
+      opt.value = s.service_id;
+      opt.textContent = `${s.name} — ${TB.money(s.base_price)} (${s.estimated_days}d)`;
+      if (preService === s.service_id) opt.selected = true;
+      srvSel.appendChild(opt);
+    });
+
+    const tlrSel = document.getElementById('tailor_id');
+    (tlrRes.tailors || []).forEach(t => {
+      tailorsMap[t.tailor_id] = t;
+      const opt = document.createElement('option');
+      opt.value = t.tailor_id;
+      opt.textContent = `${t.studio_name} (${t.city}) — ${Number(t.rating_avg || 0).toFixed(1)}★`;
+      if (preTailor === t.tailor_id) opt.selected = true;
+      tlrSel.appendChild(opt);
+    });
+
+    if (IS_AUTH) {
+      const mRes = await TB.api('/api/measurements');
+      measurementsList = mRes.measurements || [];
+      const mSel = document.getElementById('measurement_id');
+      measurementsList.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.measurement_id;
+        opt.textContent = `${m.profile_name} (${m.garment_type}, ${m.fit_preference})${m.is_default ? ' — Default' : ''}`;
+        if (m.is_default) opt.selected = true;
+        mSel.appendChild(opt);
+      });
+      updateMeasurementPreview();
+    }
+
+    // Update target delivery based on selected service turnaround
+    const initialSrv = servicesMap[srvSel.value];
+    if (initialSrv) {
+      document.getElementById('delivery_date').value = isoPlus(Math.max(2, Number(initialSrv.estimated_days || 5) + 1));
+    }
+    updateSummary();
+  } catch (err) {
+    TB.toast(err.message, 'error');
+  }
+
+  ['service_id', 'tailor_id', 'urgency', 'pickup_date', 'delivery_date'].forEach(id => {
+    document.getElementById(id).addEventListener('change', updateSummary);
+  });
+  document.getElementById('service_id').addEventListener('change', () => {
+    const srv = servicesMap[document.getElementById('service_id').value];
+    if (srv) {
+      document.getElementById('delivery_date').value = isoPlus(Math.max(2, Number(srv.estimated_days || 5) + 1));
+      updateSummary();
+    }
+  });
+  document.getElementById('measurement_id').addEventListener('change', updateMeasurementPreview);
+
+  document.getElementById('booking-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submit-booking-btn');
+    btn.disabled = true;
+    btn.textContent = 'Confirming Booking…';
+    const form = e.target;
+    const payload = {
+      service_id: form.service_id.value,
+      tailor_id: form.tailor_id.value,
+      measurement_id: form.measurement_id.value,
+      appointment_type: form.appointment_type.value,
+      appointment_date: form.appointment_date.value,
+      appointment_slot: form.appointment_slot.value,
+      pickup_date: form.pickup_date.value,
+      pickup_slot: form.pickup_slot.value,
+      pickup_address: form.pickup_address.value,
+      delivery_date: form.delivery_date.value,
+      delivery_slot: form.delivery_slot.value,
+      delivery_address: form.delivery_address.value || form.pickup_address.value,
+      fabric_source: form.fabric_source.value,
+      fabric_notes: form.fabric_notes.value,
+      preferences: form.preferences.value,
+      urgency: form.urgency.value,
+      customer_phone: form.customer_phone.value,
+    };
+    try {
+      const res = await TB.api('/api/orders', { method: 'POST', body: payload });
+      TB.toast(`${res.message} Confirmation notification sent.`, 'success');
+      setTimeout(() => {
+        window.location.href = '{{ url_for("dashboard_redirect") }}';
+      }, 1100);
+    } catch (err) {
+      TB.toast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Confirm Appointment & Send Notification';
+    }
+  });
+});
+</script>
+{% endblock %}

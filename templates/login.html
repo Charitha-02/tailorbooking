@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Sign In — TailorBooking{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card auth-split">
+    <aside class="auth-aside">
+      <div>
+        <span class="eyebrow" style="color:var(--brass-light);">Welcome Back</span>
+        <h2 style="font-size:2.3rem; color:#fff; margin-bottom:14px;">Your bespoke wardrobe, organized.</h2>
+        <p class="small" style="color:#CFC5B8; line-height:1.65;">
+          Manage reusable measurements, track live tailoring milestones, coordinate doorstep pickup &amp; delivery, and receive instant SNS updates.
+        </p>
+      </div>
+      <div class="small" style="color:#B9AE9F; border-top:1px solid rgba(255,255,255,0.12); padding-top:16px;">
+        <strong>Active Runtime:</strong><br />
+        {{ 'AWS Live (DynamoDB + SNS via IAM Role)' if app_mode == 'aws' else 'Local Demo Mode (instance/demo_data.json)' }}
+      </div>
+    </aside>
+
+    <div class="auth-body">
+      <h1 style="font-size:2rem; margin-bottom:6px;">Sign In</h1>
+      <p class="small text-muted mb-3">Enter your credentials to access your TailorBooking portal.</p>
+
+      <form id="login-form" class="form-grid" style="grid-template-columns:1fr;">
+        <div class="form-group">
+          <label class="form-label" for="email">Email Address</label>
+          <input id="email" name="email" type="email" class="form-control" required placeholder="you@example.com" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="password">Password</label>
+          <input id="password" name="password" type="password" class="form-control" required placeholder="••••••••" />
+        </div>
+        <button id="login-btn" type="submit" class="btn btn-primary btn-block mt-1">Sign In to Portal</button>
+      </form>
+
+      <p class="small text-muted mt-2" style="text-align:center;">
+        New to TailorBooking? <a href="{{ url_for('register_page') }}" style="color:var(--brass); font-weight:600;">Create an account</a>
+      </p>
+
+      {% if app_mode == 'demo' %}
+      <div class="demo-accounts">
+        <span class="small" style="font-weight:600; color:var(--ink-muted);">Quick Demo Accounts (Click to Fill)</span>
+        <div class="demo-btn-grid">
+          <button type="button" class="demo-acct-btn" data-email="ananya@tailorbooking.demo" data-pass="Customer@123">
+            <strong>Customer</strong>
+            <span>ananya@tailorbooking.demo</span>
+          </button>
+          <button type="button" class="demo-acct-btn" data-email="arjun@tailorbooking.demo" data-pass="Tailor@123">
+            <strong>Tailor (Approved)</strong>
+            <span>arjun@tailorbooking.demo</span>
+          </button>
+          <button type="button" class="demo-acct-btn" data-email="meera@tailorbooking.demo" data-pass="Tailor@123">
+            <strong>Tailor (Pending)</strong>
+            <span>meera@tailorbooking.demo</span>
+          </button>
+          <button type="button" class="demo-acct-btn" data-email="admin@tailorbooking.demo" data-pass="Admin@123">
+            <strong>Administrator</strong>
+            <span>admin@tailorbooking.demo</span>
+          </button>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.demo-acct-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('email').value = btn.dataset.email;
+      document.getElementById('password').value = btn.dataset.pass;
+      TB.toast(`Filled ${btn.querySelector('strong').textContent} demo credentials.`, 'info');
+    });
+  });
+
+  document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+    try {
+      const res = await TB.api('/api/auth/login', {
+        method: 'POST',
+        body: {
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+        },
+      });
+      TB.toast(res.message, 'success');
+      const next = new URLSearchParams(window.location.search).get('next');
+      window.location.href = (next && next.startsWith('/')) ? next : res.redirect;
+    } catch (err) {
+      TB.toast(err.message, 'error');
+      btn.disabled = false;
+      btn.textContent = 'Sign In to Portal';
+    }
+  });
+});
+</script>
+{% endblock %}
